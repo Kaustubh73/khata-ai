@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="KhataAI icon">
+  <defs>
+    <linearGradient id="kirana-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#c2590a" />
+      <stop offset="55%" stop-color="#b45309" />
+      <stop offset="100%" stop-color="#92400e" />
+    </linearGradient>
+  </defs>
+  <!-- Full-bleed background for maskable icons -->
+  <rect width="512" height="512" fill="url(#kirana-bg)" />
+  <!-- Subtle inner ledger frame inside maskable safe zone -->
+  <rect
+    x="72"
+    y="72"
+    width="368"
+    height="368"
+    rx="76"
+    fill="none"
+    stroke="#fef3c7"
+    stroke-opacity="0.26"
+    stroke-width="12"
+  />
+  <!-- Crisp geometric Rupee (₹) glyph centered in safe zone -->
+  <g
+    fill="none"
+    stroke="#fffbeb"
+    stroke-width="32"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  >
+    <path d="M 178 152 H 338" />
+    <path d="M 178 210 H 326" />
+    <path d="M 218 152 C 282 152 298 184 294 218 C 290 256 256 276 192 276 L 310 374" />
+  </g>
+</svg>

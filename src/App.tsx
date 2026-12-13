@@ -2,12 +2,14 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   BookOpen,
   Database,
+  FlaskConical,
   Globe,
   LayoutDashboard,
   Moon,
   RotateCcw,
   Settings,
   ShieldCheck,
+  Sparkles,
   Sun,
   Users,
   X,
@@ -26,20 +28,28 @@ import {
 import {
   computeDashboardMetrics,
   exportEntriesToCsv,
+  findMatchingCustomer,
   generateId,
-  normalizeCustomerKey,
   parseImportJson,
 } from './lib/ledgerEngine';
+import { isAdaptionConfigured } from './lib/adaptionConfig';
 import { buildDemoData } from './lib/demoData';
 import {
+  AdaptionPrefs,
+  hasVisitedBefore,
+  isSampleDataBannerActive,
+  loadAdaptionPrefs,
   loadCustomers,
   loadEntries,
   loadLlmConfig,
   loadSettings,
+  markVisited,
+  saveAdaptionPrefs,
   saveCustomers,
   saveEntries,
   saveLlmConfig,
   saveSettings,
+  setSampleDataBannerActive,
 } from './lib/storage';
 import { t } from './lib/i18n';
 import { QuickEntryBar } from './components/QuickEntryBar';
@@ -48,6 +58,7 @@ import { CustomerFilter, CustomersView } from './components/CustomersView';
 import { EditEntryModal, LedgerView } from './components/LedgerView';
 import { ReminderModal } from './components/ReminderModal';
 import { SettingsView } from './components/SettingsView';
+import { ParserLabModal } from './components/ParserLabModal';
 
 type TabId = 'dashboard' | 'customers' | 'ledger' | 'settings';
 
@@ -63,17 +74,56 @@ function triggerDownload(filename: string, content: string, mimeType: string) {
   URL.revokeObjectURL(url);
 }
 
+interface InitialLedgerBoot {
+  customers: Customer[];
+  entries: LedgerEntry[];
+  showSampleBanner: boolean;
+}
+
+function initLedgerBoot(): InitialLedgerBoot {
+  const savedCustomers = loadCustomers();
+  const savedEntries = loadEntries();
+  const visited = hasVisitedBefore();
+
+  if (!visited && savedCustomers.length === 0 && savedEntries.length === 0) {
+    const demo = buildDemoData();
+    markVisited();
+    setSampleDataBannerActive(true);
+    saveCustomers(demo.customers);
+    saveEntries(demo.entries);
+    return {
+      customers: demo.customers,
+      entries: demo.entries,
+      showSampleBanner: true,
+    };
+  }
+
+  if (!visited && (savedCustomers.length > 0 || savedEntries.length > 0)) {
+    markVisited();
+  }
+
+  return {
+    customers: savedCustomers,
+    entries: savedEntries,
+    showSampleBanner: isSampleDataBannerActive() && savedEntries.length > 0,
+  };
+}
+
 export const App: React.FC = () => {
-  const [customers, setCustomers] = useState<Customer[]>(() => loadCustomers());
-  const [entries, setEntries] = useState<LedgerEntry[]>(() => loadEntries());
+  const [boot] = useState<InitialLedgerBoot>(() => initLedgerBoot());
+  const [customers, setCustomers] = useState<Customer[]>(boot.customers);
+  const [entries, setEntries] = useState<LedgerEntry[]>(boot.entries);
+  const [showSampleBanner, setShowSampleBanner] = useState<boolean>(boot.showSampleBanner);
   const [settings, setSettings] = useState<ShopSettings>(() => loadSettings());
   const [llmConfig, setLlmConfig] = useState<LlmConfig>(() => loadLlmConfig());
+  const [adaptionPrefs, setAdaptionPrefs] = useState<AdaptionPrefs>(() => loadAdaptionPrefs());
 
   const [activeTab, setActiveTab] = useState<TabId>('dashboard');
   const [customerFilter, setCustomerFilter] = useState<CustomerFilter>('all');
   const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
   const [reminderTarget, setReminderTarget] = useState<CustomerSummary | null>(null);
   const [editingEntry, setEditingEntry] = useState<LedgerEntry | null>(null);
+  const [showParserLab, setShowParserLab] = useState(false);
   const [undoStack, setUndoStack] = useState<UndoAction[]>([]);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -87,6 +137,7 @@ export const App: React.FC = () => {
   useEffect(() => saveEntries(entries), [entries]);
   useEffect(() => saveSettings(settings), [settings]);
   useEffect(() => saveLlmConfig(llmConfig), [llmConfig]);
+  useEffect(() => saveAdaptionPrefs(adaptionPrefs), [adaptionPrefs]);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -141,8 +192,7 @@ export const App: React.FC = () => {
 
   const ensureCustomer = useCallback(
     (name: string): { customer: Customer; nextCustomers: Customer[] } => {
-      const key = normalizeCustomerKey(name);
-      const existing = customers.find((c) => normalizeCustomerKey(c.name) === key);
+      const existing = findMatchingCustomer(name, customers);
       if (existing) return { customer: existing, nextCustomers: customers };
 
       const created: Customer = {
@@ -253,6 +303,9 @@ export const App: React.FC = () => {
     const demo = buildDemoData();
     setCustomers(demo.customers);
     setEntries(demo.entries);
+    setShowSampleBanner(true);
+    setSampleDataBannerActive(true);
+    markVisited();
     setActiveTab('dashboard');
     showToast(`Loaded demo kirana ledger (${demo.customers.length} customers, ${demo.entries.length} entries)`);
   }, [pushUndo, showToast]);
@@ -262,8 +315,16 @@ export const App: React.FC = () => {
     setCustomers([]);
     setEntries([]);
     setSelectedCustomerId(null);
+    setShowSampleBanner(false);
+    setSampleDataBannerActive(false);
+    markVisited();
     showToast('Ledger cleared');
   }, [pushUndo, showToast]);
+
+  const handleDismissSampleBanner = useCallback(() => {
+    setShowSampleBanner(false);
+    setSampleDataBannerActive(false);
+  }, []);
 
   const handleExportCsv = useCallback(() => {
     const csv = exportEntriesToCsv(entries, customers);
@@ -303,6 +364,8 @@ export const App: React.FC = () => {
       pushUndo('Import JSON Backup');
       setCustomers(parsed.bundle.customers);
       setEntries(parsed.bundle.entries);
+      setShowSampleBanner(false);
+      setSampleDataBannerActive(false);
       if (parsed.bundle.shopSettings) {
         setSettings((prev) => ({ ...prev, ...parsed.bundle.shopSettings }));
       }
@@ -324,6 +387,7 @@ export const App: React.FC = () => {
   }, []);
 
   const llmReady = llmConfig.enabled && Boolean(llmConfig.apiKey.trim());
+  const adaptionReady = adaptionPrefs.hybridEnabled && isAdaptionConfigured(adaptionPrefs.proxyUrl);
 
   return (
     <div className="app-shell">
@@ -337,11 +401,13 @@ export const App: React.FC = () => {
             <div style={{ minWidth: 0 }}>
               <div className="brand-title">
                 <span>KhataAI</span>
-                <span className={`status-chip ${llmReady ? 'llm' : ''}`}>
-                  <ShieldCheck size={12} />
-                  {llmReady
-                    ? t(settings.language, 'llmActiveBadge')
-                    : t(settings.language, 'offlineBadge')}
+                <span className={`status-chip ${adaptionReady || llmReady ? 'llm' : ''}`}>
+                  {adaptionReady ? <Sparkles size={12} /> : <ShieldCheck size={12} />}
+                  {adaptionReady
+                    ? 'Hybrid · Adaption AI'
+                    : llmReady
+                      ? t(settings.language, 'llmActiveBadge')
+                      : t(settings.language, 'offlineBadge')}
                 </span>
               </div>
               <div className="brand-sub">{t(settings.language, 'appTagline')}</div>
@@ -380,10 +446,21 @@ export const App: React.FC = () => {
           </nav>
 
           <div className="topbar-actions">
+            <button
+              type="button"
+              className="btn btn-sm btn-lab"
+              onClick={() => setShowParserLab(true)}
+              title="Open Parser Lab (Offline vs Adaption AI)"
+              data-testid="open-parser-lab-btn"
+            >
+              <FlaskConical size={14} />
+              <span>Parser Lab</span>
+            </button>
+
             {entries.length === 0 && (
               <button
                 type="button"
-                className="btn btn-primary btn-sm"
+                className="btn btn-primary btn-sm hide-xs"
                 onClick={handleLoadDemo}
               >
                 <Database size={14} /> Demo Data
@@ -393,7 +470,7 @@ export const App: React.FC = () => {
             {undoStack.length > 0 && (
               <button
                 type="button"
-                className="btn btn-sm"
+                className="btn btn-sm hide-xs"
                 onClick={handleUndo}
                 title={`Undo: ${undoStack[0].label}`}
               >
@@ -431,13 +508,44 @@ export const App: React.FC = () => {
 
       {/* Main Container */}
       <main className="main-wrap">
+        {showSampleBanner && (
+          <div className="sample-banner" role="status" data-testid="sample-data-banner">
+            <div className="sample-banner-text">
+              <Database size={15} className="sample-banner-icon" />
+              <span>
+                Loaded sample <strong>Sharma Kirana Store</strong> data
+              </span>
+              <span aria-hidden="true">·</span>
+              <button
+                type="button"
+                className="sample-banner-reset"
+                onClick={handleClearAll}
+              >
+                Reset to empty
+              </button>
+            </div>
+            <button
+              type="button"
+              className="sample-banner-close"
+              onClick={handleDismissSampleBanner}
+              aria-label="Dismiss sample data notice"
+            >
+              <X size={15} />
+            </button>
+          </div>
+        )}
+
         {(activeTab === 'dashboard' || activeTab === 'ledger') && (
           <QuickEntryBar
             knownCustomerNames={knownCustomerNames}
             summaries={summaries}
             metrics={metrics}
             llmConfig={llmConfig}
+            adaptionPrefs={adaptionPrefs}
             language={settings.language}
+            onToggleHybrid={(enabled) =>
+              setAdaptionPrefs((prev) => ({ ...prev, hybridEnabled: enabled }))
+            }
             onSaveDraft={handleSaveParsedDraft}
             onOpenCustomer={handleOpenCustomer}
           />
@@ -453,6 +561,7 @@ export const App: React.FC = () => {
             onFilterAging={handleFilterAging}
             onLoadDemo={handleLoadDemo}
             onViewAllEntries={() => setActiveTab('ledger')}
+            onOpenParserLab={() => setShowParserLab(true)}
           />
         )}
 
@@ -491,9 +600,12 @@ export const App: React.FC = () => {
           <SettingsView
             settings={settings}
             llmConfig={llmConfig}
+            adaptionPrefs={adaptionPrefs}
             language={settings.language}
             onUpdateSettings={setSettings}
             onUpdateLlmConfig={setLlmConfig}
+            onUpdateAdaptionPrefs={setAdaptionPrefs}
+            onOpenParserLab={() => setShowParserLab(true)}
             onExportCsv={handleExportCsv}
             onExportJson={handleExportJson}
             onImportJsonText={handleImportJsonText}
@@ -502,6 +614,20 @@ export const App: React.FC = () => {
           />
         )}
       </main>
+
+      {/* Parser Lab Modal */}
+      {showParserLab && (
+        <ParserLabModal
+          knownCustomerNames={knownCustomerNames}
+          proxyUrlOverride={adaptionPrefs.proxyUrl}
+          language={settings.language}
+          onClose={() => setShowParserLab(false)}
+          onOpenSettings={() => {
+            setShowParserLab(false);
+            setActiveTab('settings');
+          }}
+        />
+      )}
 
       {/* Edit Modal when opened from Customer Detail */}
       {editingEntry && activeTab !== 'ledger' && (
@@ -520,9 +646,14 @@ export const App: React.FC = () => {
             summaries.find((s) => s.customer.id === reminderTarget.customer.id) || reminderTarget
           }
           settings={settings}
+          proxyUrlOverride={adaptionPrefs.proxyUrl}
           language={settings.language}
           onClose={() => setReminderTarget(null)}
           onUpdatePhone={(id, phone) => handleUpdateCustomer(id, { phone })}
+          onOpenSettings={() => {
+            setReminderTarget(null);
+            setActiveTab('settings');
+          }}
         />
       )}
 

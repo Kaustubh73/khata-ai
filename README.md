@@ -36,12 +36,13 @@ KhataAI lets any shopkeeper type or dictate (via browser Web Speech API, with gr
 ### Key Features
 
 - **100% Offline Deterministic NLP Parser:** Runs directly in the browser with zero API keys and zero network calls. Shows live structured preview chips, confidence score, and exact linguistic signals as you type.
-- **Optional BYO-Key LLM Fallback:** If a shopkeeper configures their own OpenAI-compatible API endpoint + key (stored only in `localStorage`), lines the rule parser cannot understand can optionally be parsed by an LLM with **strict JSON schema validation**. Disabled by default.
+- **Hybrid Offline + Adaption AI Escalation:** Keeps the offline parser as the instant default, and optionally escalates ambiguous, typo-heavy, slang, or regional-language entries (confidence `< 0.75` or explicit *"Ask Adaption AI"*) to Adaption `gemma-4-26b-a4b-it` through a keyless proxy with strict schema validation and automatic offline fallback.
+- **Cross-Script Devanagari ↔ Latin Customer Matching:** Automatically links `"Ramesh"` / `"रमेश"` and `"Sunita"` / `"सुनीता"` to the same customer ledger via transliteration and phonetic normalization while avoiding false merges between distinct names (e.g., `"Ramesh"` vs `"Rajesh"`).
 - **FIFO Overdue Aging Dashboard:** Real-time KPIs (Total Outstanding, 7-day collections, 7-day credit, Today’s Hisaab), FIFO-allocated **0–7 / 8–30 / 30+ days** overdue aging buckets, and Top Debtors ranking.
 - **Per-Customer Khata & Running Balance:** Search, filter by aging bucket, edit/delete any entry, 15-step **Undo stack**, and chronological customer statements with running balance.
-- **8-Language × 3-Tone WhatsApp Reminders:** Offline template generator in **Hinglish, Hindi (हिन्दी), English, Marathi (मराठी), Kannada (ಕನ್ನಡ), Telugu (తెలుగు), Tamil (தமிழ்), and Bengali (বাংলা)** across **Gentle / Firm / Final** tones, optional UPI ID inclusion, and one-click `https://wa.me/<phone>?text=...` deep links.
-- **One-Click Demo Data & Data Portability:** Instant 12-customer / 60-entry kirana demo dataset spanning 45 days, built-in *"Try these examples"* chips, UTF-8 BOM **CSV export** (Excel-safe for Devanagari), and validated **JSON backup import/export**.
-- **Mobile-First & Bilingual UI:** Clean light/dark theme, 44px+ touch targets, bottom mobile navigation, and instant **English / हिन्दी** UI language toggle.
+- **8-Language × 3-Tone WhatsApp Reminders + Client-Side UPI QR:** Offline template generator in **Hinglish, Hindi (हिन्दी), English, Marathi (मराठी), Kannada (ಕನ್ನಡ), Telugu (తెలుగు), Tamil (தமிழ்), and Bengali (বাংলা)** across **Gentle / Firm / Final** tones, optional Adaption AI tone polish, one-click `https://wa.me/<phone>?text=...` deep links, and a zero-dependency pure-TypeScript **SVG UPI QR code** (`upi://pay?...`) with client-side **Download SVG / PNG** export.
+- **First-Visit Sample Kirana Ledger & Data Portability:** Auto-loads a realistic **Sharma Kirana Store** sample dataset (12 customers, ~60 entries spanning 45 days) on first visit with a one-click *"Reset to empty"* banner, built-in *"Try these examples"* chips, UTF-8 BOM **CSV export** (Excel-safe for Devanagari), and validated **JSON backup import/export**.
+- **Installable Offline PWA & Mobile-First Bilingual UI:** Web app manifest, scalable maskable `₹` icon, scope-relative cache-first service worker (working identically at `/` and GitHub Pages sub-paths), light/dark themes, 44px+ touch targets, 390px-safe mobile layout, and instant **English / हिन्दी** UI language toggle.
 
 ---
 
@@ -100,28 +101,82 @@ Raw Text / Web Speech Transcript
 
 ---
 
+## Using Adaption (Best Use of Adaption track)
+
+KhataAI v2 is an **offline-first hybrid**: a zero-latency deterministic Hinglish/Devanagari parser runs in the browser, and a **smart gate** escalates only the hard notes to **Adaption `gemma-4-26b-a4b-it`** through a serverless **Modal proxy** that keeps the Adaption API key server-side. It works out of the box: the hosted proxy URL is built in, so no key or URL has to be pasted.
+
+```mermaid
+flowchart LR
+  A["Shopkeeper note (voice / text)\nHinglish · Devanagari · regional"] --> B["Offline deterministic parser\n~0.05 ms, in browser"]
+  B --> C{"Smart gate"}
+  C -- "confident · known customer · 1 amount\n(71.4% of notes)" --> G["Ledger (localStorage, offline PWA)"]
+  C -- "conf < 0.75 · unknown customer · 2+ numbers\n(28.6% of notes)" --> D["Modal serverless proxy\n/api/parse · key held server-side"]
+  D --> E["Adaption gemma-4-26b-a4b-it\n~1 s median"]
+  E --> F["Strict JSON schema validation"]
+  F -- valid --> G
+  F -- "invalid / offline / timeout 6 s" --> B
+```
+
+**Smart gate:** escalate when rules confidence `< 0.75`, OR the parsed customer is not a known ledger customer (Latin/Devanagari cross-script aware), OR the note contains 2+ numbers (multi-item bills). Calls are queued sequentially (never burst) to respect Adaption rate limits. Users can also force *✨ Ask Adaption AI*.
+
+**Proxy:** `https://kaustubh73--khata-ai-adaption-proxy-web.us-east.modal.run` — `GET /health`, `POST /api/parse` `{ text, existingCustomers, today }` → `{ customer, amount, direction, item, date, confidence, reasoning, model, latencyMs }`, `POST /api/remind` (reminder rewrite in any Indian language). CORS-locked to the app origins, 500-char input cap, `max_tokens` 300. Override with `VITE_ADAPTION_PROXY_URL` or in Settings.
+
+### Real benchmark (56 cases, measured 13 Dec 2026)
+
+Eval set `khata_udhaar_eval.csv` uploaded to Adaption as dataset **`3b533559-16b6-4223-8828-453144fb8caf`**. Correct = customer (any script) + amount + direction all match.
+
+| Pipeline | Correct | Accuracy |
+|---|---|---|
+| Rules only (v1 parser) | 41/56 | 73.2% |
+| Rules only (v2 parser) | 44/56 | 78.6% |
+| Rules + Adaption (confidence-only gate) | 45/56 | 80.4% |
+| **Rules + Adaption (smart gate)** | **53/56** | **94.6%** (only 28.6% sent to cloud) |
+
+| Category | n | Rules | Smart hybrid |
+|---|---|---|---|
+| Multi-item bills | 5 | 0 | **5** |
+| Typos | 6 | 1 | **6** |
+| Regional (Tamil/Marathi/Kannada/Bengali) | 8 | 5 | **7** |
+| Slang | 6 | 5 | 5 |
+| Hindi number words | 8 | 7 | 7 |
+| Easy / Devanagari / English / Mixed script | 23 | 23 | 23 |
+
+Median latency: 0.05 ms offline vs ~1.0 s Adaption round-trip. Full details: [docs/ADAPTION.md](docs/ADAPTION.md) and `src/lib/adaptionBenchmark.ts` (shown live in **Parser Lab**).
+
 ## Architecture
 
 ```text
 rack-it-up/
+├── public/
+│   ├── icon.svg                 # Scalable maskable ₹ kirana PWA icon
+│   ├── manifest.webmanifest     # Standalone PWA manifest (relative scope/start_url)
+│   └── sw.js                    # Scope-relative cache-first app-shell service worker
 ├── src/
+│   ├── main.tsx                 # React entry + production-only SW registration
 │   ├── types/ledger.ts          # Strict TypeScript domain models
 │   ├── lib/
+│   │   ├── adaptionConfig.ts    # Proxy URL, gemma-4-26b-a4b-it model, 6s timeout, 0.75 threshold
+│   │   ├── adaptionBenchmark.ts # Typed Adaption evaluation benchmark summary
+│   │   ├── llmAssist.ts         # Hybrid Adaption proxy client, schema guard, reminder polish
+│   │   ├── scriptMatch.ts       # Devanagari ↔ Latin transliteration & cross-script matching
+│   │   ├── upiQr.ts             # Pure-TS ISO/IEC 18004 QR encoder + UPI URI/SVG builder
 │   │   ├── numberWords.ts       # Hindi/Hinglish/English cardinals + dedh/dhai/sawa/saade/paune
 │   │   ├── parser.ts            # Deterministic Hinglish + Devanagari + English parser
-│   │   ├── ledgerEngine.ts      # Balances, FIFO aging (0-7/8-30/30+), CSV/JSON export & validation
+│   │   ├── ledgerEngine.ts      # Balances, cross-script keys, FIFO aging, CSV/JSON export
 │   │   ├── reminders.ts         # 8-language × 3-tone WhatsApp templates + wa.me builder
-│   │   ├── llmAssist.ts         # Optional BYO-key OpenAI-compatible fallback + schema guard
-│   │   ├── demoData.ts          # 12-customer, 60-entry realistic kirana dataset + examples
-│   │   ├── storage.ts           # localStorage persistence layer
+│   │   ├── demoData.ts          # 12-customer, 60-entry Sharma Kirana sample dataset
+│   │   ├── storage.ts           # localStorage persistence + first-visit demo flag
 │   │   ├── dateUtils.ts         # Local-timezone safe ISO date + INR formatting
 │   │   └── i18n.ts              # English + Hindi UI translations
 │   ├── hooks/useVoiceInput.ts   # Web Speech API (hi-IN / en-IN) with graceful fallback
-│   ├── components/              # QuickEntryBar, DashboardView, CustomersView, LedgerView, ReminderModal, SettingsView
-│   └── styles/app.css           # Responsive light/dark design system
+│   ├── components/              # QuickEntryBar, ParserLabModal, DashboardView, CustomersView, LedgerView, ReminderModal, SettingsView
+│   └── styles/app.css           # Responsive light/dark design system (390px overflow-safe)
 ├── tests/
-│   ├── parser.test.ts           # 52 unit tests (Hinglish, Devanagari, numbers, dates, edge cases)
-│   └── ledgerEngine.test.ts     # 10 unit tests (FIFO aging, metrics, CSV/JSON, reminders, LLM guard)
+│   ├── parser.test.ts           # Hinglish, Devanagari, numbers, dates, edge cases
+│   ├── ledgerEngine.test.ts     # FIFO aging, metrics, CSV/JSON, reminders, LLM guard
+│   ├── adaption.test.ts         # Hybrid routing, proxy schema/timeout fallback, reminder polish
+│   ├── scriptMatch.test.ts      # Cross-script Devanagari ↔ Latin matching & fractional amounts
+│   └── upiQr.test.ts            # UPI URI builder, QR matrix structure, SVG generation
 ├── scripts/
 │   ├── capture-screenshots.mjs  # Automated Playwright screenshot generator
 │   └── record-demo.mjs          # Automated captioned demo video recorder
@@ -163,9 +218,9 @@ npm run preview
 
 ## Privacy & Offline-First Guarantee
 
-- **Zero backend servers:** All customer records, transactions, and shop settings live exclusively in the browser’s `localStorage`.
-- **Zero default network traffic:** The app never calls any external API unless the user explicitly enables *Optional LLM Fallback* and enters their own API key.
-- **No hardcoded keys:** API keys are stored solely in the user’s local browser storage and sent only to the user-specified OpenAI-compatible endpoint.
+- **Local-first ledger storage:** All customer records, transactions, and shop settings live exclusively in the browser’s `localStorage` and work fully offline via the installable PWA service worker (`public/sw.js`).
+- **Zero default network traffic:** High-confidence entries parse 100% locally. Network requests only occur if a user has `VITE_ADAPTION_PROXY_URL` (or a Settings proxy URL) configured and hybrid escalation or reminder polish is triggered.
+- **No browser-side Adaption keys:** Adaption proxy requests send zero `Authorization` headers or secrets from the browser; API keys remain strictly server-side inside the Modal serverless proxy.
 - **Full data ownership:** Export anytime as UTF-8 CSV (Excel-ready) or JSON backup, and restore on any device.
 
 ---
@@ -175,14 +230,13 @@ npm run preview
 ### Current Limitations
 - **Speech recognition** depends on browser Web Speech API support (best on Chrome/Edge Android & desktop; gracefully falls back to typing elsewhere).
 - **Single-device storage:** `localStorage` stays on one browser unless backed up via JSON export/import.
-- **Multi-script customer aliasing:** Typing `"Ramesh"` (Latin) and `"रमेश"` (Devanagari) currently creates separate customer entries unless matched in the same script.
+- **Regional phrasing offline:** Deterministic offline rules cover Hinglish, Hindi (Devanagari), and English best; Marathi, Tamil, Kannada, and heavy slang benefit from Adaption AI hybrid escalation when online.
 
 ### Roadmap
-1. **Cross-script customer linking** (transliteration index uniting `"Ramesh"` and `"रमेश"` automatically).
-2. **PWA Service Worker + IndexedDB** for installable home-screen icon and >50,000-entry offline capacity.
-3. **Encrypted peer-to-peer / Google Drive backup** so shopkeepers never lose their khata if they switch phones.
-4. **UPI QR code generation** embedded directly alongside WhatsApp reminders and printable thermal receipt summaries.
-5. **Regional parser expansion** adding Marathi, Gujarati, Tamil, Telugu, and Bengali udhaar phrasing to the deterministic parser.
+1. **IndexedDB storage upgrade** for >50,000-entry offline capacity and instant full-text search.
+2. **Encrypted peer-to-peer / Google Drive backup** so shopkeepers never lose their khata when switching phones.
+3. **Printable thermal receipt & monthly khata PDF statements** alongside the existing client-side UPI QR and WhatsApp reminders.
+4. **Expanded offline regional parsers** adding deterministic Marathi, Gujarati, Tamil, Telugu, and Bengali udhaar lexicons.
 
 ---
 

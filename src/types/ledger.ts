@@ -73,6 +73,8 @@ export interface LlmConfig {
   baseUrl: string;
   apiKey: string;
   model: string;
+  proxyUrl?: string;
+  hybridEnabled?: boolean;
 }
 
 export interface ShopSettings {

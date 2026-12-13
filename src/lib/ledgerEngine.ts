@@ -7,6 +7,7 @@ import {
   LedgerEntry,
 } from '../types/ledger';
 import { daysBetweenIso, shiftIsoDate, todayIso } from './dateUtils';
+import { findBestCustomerMatch, transliterateDevanagari } from './scriptMatch';
 
 /**
  * Computes FIFO unpaid aging for a single customer's ledger entries.
@@ -315,7 +316,14 @@ export function parseImportJson(rawJson: string): {
 }
 
 export function normalizeCustomerKey(name: string): string {
-  return name.trim().toLowerCase().replace(/\s+/g, ' ');
+  return transliterateDevanagari(name).trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+export function findMatchingCustomer(
+  name: string,
+  customers: Customer[]
+): Customer | undefined {
+  return findBestCustomerMatch(name, customers);
 }
 
 export function generateId(prefix: string): string {

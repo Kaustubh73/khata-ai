@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowDownLeft,
@@ -7,6 +7,7 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
+  Loader2,
   Mic,
   MicOff,
   Package,
@@ -24,7 +25,19 @@ import {
   UiLanguage,
 } from '../types/ledger';
 import { parseUdhaarLine } from '../lib/parser';
-import { parseWithOptionalLlm } from '../lib/llmAssist';
+import { findMatchingCustomer } from '../lib/ledgerEngine';
+import {
+  AdaptionParseMeta,
+  parseHybrid,
+  parseWithOptionalLlm,
+  shouldEscalateToAdaption,
+} from '../lib/llmAssist';
+import {
+  ADAPTION_MODEL,
+  HYBRID_CONFIDENCE_THRESHOLD,
+  isAdaptionConfigured,
+} from '../lib/adaptionConfig';
+import { AdaptionPrefs } from '../lib/storage';
 import { TRY_EXAMPLES } from '../lib/demoData';
 import { formatDisplayDate, formatInr } from '../lib/dateUtils';
 import { t } from '../lib/i18n';
@@ -35,7 +48,9 @@ interface QuickEntryBarProps {
   summaries: CustomerSummary[];
   metrics: DashboardMetrics;
   llmConfig: LlmConfig;
+  adaptionPrefs: AdaptionPrefs;
   language: UiLanguage;
+  onToggleHybrid: (enabled: boolean) => void;
   onSaveDraft: (draft: ParsedEntryDraft, rawText: string, source: 'rule' | 'llm') => void;
   onOpenCustomer: (customerId: string) => void;
 }
@@ -45,7 +60,9 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
   summaries,
   metrics,
   llmConfig,
+  adaptionPrefs,
   language,
+  onToggleHybrid,
   onSaveDraft,
   onOpenCustomer,
 }) => {
@@ -54,25 +71,113 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
   const [showExamples, setShowExamples] = useState(true);
   const [llmLoading, setLlmLoading] = useState(false);
   const [llmOverride, setLlmOverride] = useState<ParseResult | null>(null);
+  const [adaptionMeta, setAdaptionMeta] = useState<AdaptionParseMeta | null>(null);
+  const [adaptionNote, setAdaptionNote] = useState<string | null>(null);
   const [directionOverride, setDirectionOverride] = useState<Direction | null>(null);
   const [savedFlash, setSavedFlash] = useState<string | null>(null);
+
+  const requestSeqRef = useRef(0);
+  const adaptionConfigured = isAdaptionConfigured(adaptionPrefs.proxyUrl);
 
   const voice = useVoiceInput(voiceLang, (transcript) => {
     setInput(transcript);
     setLlmOverride(null);
+    setAdaptionMeta(null);
+    setAdaptionNote(null);
     setDirectionOverride(null);
   });
 
   // Reset overrides when input text changes
   useEffect(() => {
+    requestSeqRef.current += 1;
     setLlmOverride(null);
+    setAdaptionMeta(null);
+    setAdaptionNote(null);
     setDirectionOverride(null);
+    setLlmLoading(false);
   }, [input]);
 
   const ruleResult: ParseResult | null = useMemo(() => {
     if (!input.trim()) return null;
     return parseUdhaarLine(input, { knownCustomers: knownCustomerNames });
   }, [input, knownCustomerNames]);
+
+  const triggerAdaptionParse = useCallback(
+    async (rawText: string, forceAdaption: boolean) => {
+      const trimmed = rawText.trim();
+      if (!trimmed) return;
+
+      const reqId = ++requestSeqRef.current;
+      setLlmLoading(true);
+      setAdaptionNote(null);
+
+      try {
+        const response = await parseHybrid(trimmed, {
+          proxyUrl: adaptionPrefs.proxyUrl,
+          hybridEnabled: forceAdaption ? true : adaptionPrefs.hybridEnabled,
+          forceAdaption,
+          confidenceThreshold: HYBRID_CONFIDENCE_THRESHOLD,
+          existingCustomers: knownCustomerNames,
+        });
+
+        if (requestSeqRef.current !== reqId) return;
+
+        if (response.meta.usedAdaption) {
+          setLlmOverride(response.result);
+          setAdaptionMeta(response.meta);
+          setAdaptionNote(null);
+        } else {
+          setAdaptionMeta(response.meta);
+          setAdaptionNote(
+            response.meta.fallbackReason ||
+              (adaptionConfigured
+                ? 'Adaption AI fell back to offline deterministic parse.'
+                : 'Adaption proxy not configured — using instant offline parser (set URL in Settings).')
+          );
+        }
+      } catch {
+        if (requestSeqRef.current !== reqId) return;
+        setAdaptionNote('Adaption AI unavailable right now — offline draft preserved.');
+      } finally {
+        if (requestSeqRef.current === reqId) {
+          setLlmLoading(false);
+        }
+      }
+    },
+    [adaptionConfigured, adaptionPrefs.hybridEnabled, adaptionPrefs.proxyUrl, knownCustomerNames]
+  );
+
+  // Automatic hybrid escalation when toggle is ON + proxy configured + low confidence or unparsed/ambiguous
+  useEffect(() => {
+    const trimmed = input.trim();
+    if (!adaptionPrefs.hybridEnabled || !adaptionConfigured || trimmed.length < 4 || !ruleResult) {
+      return;
+    }
+    if (ruleResult.kind === 'query') return;
+
+    // Smart gate: low confidence OR unknown customer OR 2+ numbers (multi-item) -> Adaption
+    const needsAdaption = shouldEscalateToAdaption(
+      ruleResult,
+      trimmed,
+      knownCustomerNames,
+      HYBRID_CONFIDENCE_THRESHOLD
+    ).escalate;
+
+    if (!needsAdaption) return;
+
+    const timer = window.setTimeout(() => {
+      void triggerAdaptionParse(trimmed, false);
+    }, 650);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    adaptionConfigured,
+    adaptionPrefs.hybridEnabled,
+    input,
+    knownCustomerNames,
+    ruleResult,
+    triggerAdaptionParse,
+  ]);
 
   const activeResult = llmOverride || ruleResult;
 
@@ -84,25 +189,31 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
     };
   }, [activeResult, directionOverride]);
 
+  const allCustomers = useMemo(() => summaries.map((s) => s.customer), [summaries]);
+
   const isExistingCustomer = useMemo(() => {
     if (!effectiveDraft) return false;
-    const lower = effectiveDraft.customerName.toLowerCase();
-    return knownCustomerNames.some((n) => n.toLowerCase() === lower);
-  }, [effectiveDraft, knownCustomerNames]);
+    return Boolean(findMatchingCustomer(effectiveDraft.customerName, allCustomers));
+  }, [effectiveDraft, allCustomers]);
 
   const matchedQueryCustomer = useMemo(() => {
     if (!activeResult || activeResult.kind !== 'query' || !activeResult.queryCustomer) return null;
+    const matched = findMatchingCustomer(activeResult.queryCustomer, allCustomers);
+    if (matched) {
+      return summaries.find((s) => s.customer.id === matched.id) || null;
+    }
     const q = activeResult.queryCustomer.toLowerCase();
-    return (
-      summaries.find((s) => s.customer.name.toLowerCase() === q) ||
-      summaries.find((s) => s.customer.name.toLowerCase().includes(q)) ||
-      null
-    );
-  }, [activeResult, summaries]);
+    return summaries.find((s) => s.customer.name.toLowerCase().includes(q)) || null;
+  }, [activeResult, allCustomers, summaries]);
 
   const handleSave = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    if (!effectiveDraft || !activeResult) return;
+    if (!effectiveDraft || !activeResult) {
+      if (input.trim() && adaptionPrefs.hybridEnabled && adaptionConfigured && !llmLoading) {
+        void triggerAdaptionParse(input.trim(), true);
+      }
+      return;
+    }
     onSaveDraft(effectiveDraft, input.trim(), activeResult.parserUsed);
     setSavedFlash(
       `${effectiveDraft.customerName} • ${formatInr(effectiveDraft.amount)} (${
@@ -111,19 +222,22 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
     );
     setInput('');
     setLlmOverride(null);
+    setAdaptionMeta(null);
+    setAdaptionNote(null);
     setDirectionOverride(null);
     setTimeout(() => setSavedFlash(null), 2600);
   };
 
-  const handleLlmAssist = async () => {
+  const handleLegacyByokAssist = async () => {
     if (!input.trim()) return;
     setLlmLoading(true);
     const res = await parseWithOptionalLlm(input.trim(), llmConfig, knownCustomerNames);
     setLlmOverride(res);
+    setAdaptionMeta(null);
     setLlmLoading(false);
   };
 
-  const canUseLlm = llmConfig.enabled && Boolean(llmConfig.apiKey.trim());
+  const canUseLegacyByok = llmConfig.enabled && Boolean(llmConfig.apiKey.trim());
 
   return (
     <section className="quick-entry-card" aria-label="Quick Khata Entry">
@@ -133,7 +247,24 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
           <span>{t(language, 'quickEntryLabel')}</span>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        <div className="quick-entry-controls">
+          <button
+            type="button"
+            role="switch"
+            aria-checked={adaptionPrefs.hybridEnabled}
+            className={`hybrid-toggle-pill ${adaptionPrefs.hybridEnabled ? 'on' : 'off'}`}
+            onClick={() => onToggleHybrid(!adaptionPrefs.hybridEnabled)}
+            title={
+              adaptionConfigured
+                ? `Hybrid mode with Adaption AI (${ADAPTION_MODEL}) for ambiguous/low-confidence entries`
+                : 'Hybrid mode toggle (configure Adaption proxy URL in Settings for live AI fallback)'
+            }
+            data-testid="hybrid-toggle-pill"
+          >
+            <span className="hybrid-dot" aria-hidden="true" />
+            <span>⚡ Offline + ✨ Adaption AI</span>
+          </button>
+
           {voice.supported && (
             <button
               type="button"
@@ -154,6 +285,12 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
           </button>
         </div>
       </div>
+
+      {adaptionPrefs.hybridEnabled && !adaptionConfigured && (
+        <div className="hybrid-unconfigured-hint">
+          Adaption proxy URL not set — running 100% offline deterministic parser. Configure a proxy URL in Settings to enable live {ADAPTION_MODEL} hybrid fallback.
+        </div>
+      )}
 
       <form onSubmit={handleSave} className="entry-input-row">
         <div className="entry-input-wrap">
@@ -199,9 +336,8 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
 
         <button
           type="submit"
-          className="btn btn-primary"
+          className="btn btn-primary entry-submit-btn"
           disabled={!effectiveDraft}
-          style={{ minHeight: 48, padding: '0 18px' }}
         >
           <Check size={18} />
           <span>{t(language, 'addEntryNow')}</span>
@@ -225,6 +361,7 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
             display: 'inline-flex',
             alignItems: 'center',
             gap: 6,
+            maxWidth: '100%',
           }}
         >
           <Check size={15} /> Saved: {savedFlash}
@@ -290,22 +427,65 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
               </span>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span
-                style={{
-                  fontSize: 12,
-                  fontWeight: 700,
-                  color: 'var(--text-muted)',
-                }}
+            <div className="preview-actions-row">
+              {adaptionMeta?.usedAdaption ? (
+                <span
+                  className="adaption-badge tabular"
+                  title={
+                    adaptionMeta.reasoning
+                      ? `${adaptionMeta.model || ADAPTION_MODEL}: ${adaptionMeta.reasoning}`
+                      : `Model: ${adaptionMeta.model || ADAPTION_MODEL}`
+                  }
+                  data-testid="adaption-parsed-badge"
+                >
+                  ✨ Parsed by Adaption AI · {Math.round(adaptionMeta.latencyMs)} ms
+                </span>
+              ) : (
+                <span
+                  style={{
+                    fontSize: 12,
+                    fontWeight: 700,
+                    color: 'var(--text-muted)',
+                  }}
+                >
+                  {activeResult.parserUsed === 'llm' ? 'LLM' : 'Offline Rule'} •{' '}
+                  {Math.round(effectiveDraft.confidence * 100)}%
+                </span>
+              )}
+
+              <button
+                type="button"
+                className="btn btn-sm btn-adaption"
+                onClick={() => void triggerAdaptionParse(input, true)}
+                disabled={llmLoading}
+                title={`Ask Adaption AI (${ADAPTION_MODEL}) to verify or re-parse this entry`}
               >
-                {activeResult.parserUsed === 'llm' ? 'LLM' : 'Offline Rule'} •{' '}
-                {Math.round(effectiveDraft.confidence * 100)}%
-              </span>
+                {llmLoading ? (
+                  <>
+                    <Loader2 size={13} className="spin-icon" /> Asking...
+                  </>
+                ) : (
+                  <>✨ Ask Adaption AI</>
+                )}
+              </button>
+
               <button type="button" className="btn btn-primary btn-sm" onClick={() => handleSave()}>
                 <Check size={15} /> {t(language, 'addEntryNow')}
               </button>
             </div>
           </div>
+
+          {adaptionMeta?.usedAdaption && adaptionMeta.reasoning && (
+            <div className="adaption-reasoning-line">
+              <strong>{adaptionMeta.model || ADAPTION_MODEL}:</strong> {adaptionMeta.reasoning}
+            </div>
+          )}
+
+          {adaptionNote && (
+            <div className="adaption-note" role="status">
+              {adaptionNote}
+            </div>
+          )}
 
           {effectiveDraft.warnings && effectiveDraft.warnings.length > 0 && (
             <div
@@ -445,28 +625,50 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
         </div>
       )}
 
-      {/* Unparsed fallback box */}
-      {activeResult?.kind === 'unparsed' && input.trim().length > 2 && (
-        <div className="parse-preview error">
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-            <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
-              <strong>Needs more detail:</strong> {activeResult.reason}. Try including a customer
-              name and rupee amount (e.g., <em>"Ramesh ne 200 udhaar liya"</em>).
+      {/* Unparsed / Ambiguous fallback box */}
+      {(activeResult?.kind === 'unparsed' || activeResult?.kind === 'ambiguous') &&
+        input.trim().length > 2 && (
+          <div className="parse-preview error">
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+              <div style={{ fontSize: 13, color: 'var(--text-secondary)', minWidth: 0, flex: '1 1 200px' }}>
+                <strong>Needs more detail:</strong> {activeResult.reason}. Try including a customer
+                name and rupee amount (e.g., <em>"Ramesh ne 200 udhaar liya"</em>).
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => void triggerAdaptionParse(input, true)}
+                  disabled={llmLoading}
+                >
+                  {llmLoading ? (
+                    <>
+                      <Loader2 size={14} className="spin-icon" /> Asking Adaption AI...
+                    </>
+                  ) : (
+                    <>✨ Ask Adaption AI</>
+                  )}
+                </button>
+                {canUseLegacyByok && (
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={handleLegacyByokAssist}
+                    disabled={llmLoading}
+                  >
+                    <Sparkles size={14} />
+                    Try BYOK LLM
+                  </button>
+                )}
+              </div>
             </div>
-            {canUseLlm && (
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                onClick={handleLlmAssist}
-                disabled={llmLoading}
-              >
-                <Sparkles size={14} />
-                {llmLoading ? 'Asking LLM...' : 'Try Optional LLM Assist'}
-              </button>
+            {adaptionNote && (
+              <div className="adaption-note" role="status">
+                {adaptionNote}
+              </div>
             )}
           </div>
-        </div>
-      )}
+        )}
 
       {/* Built-in Try These Examples Panel */}
       {showExamples && (
@@ -480,6 +682,8 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
                 onClick={() => {
                   setInput(ex.text);
                   setLlmOverride(null);
+                  setAdaptionMeta(null);
+                  setAdaptionNote(null);
                   setDirectionOverride(null);
                 }}
               >

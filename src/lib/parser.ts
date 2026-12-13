@@ -1,6 +1,7 @@
 import { Direction, ParseResult } from '../types/ledger';
 import { formatIsoDate, shiftIsoDate, todayIso } from './dateUtils';
 import { findNumberWordSpans, normalizeDevanagariDigits } from './numberWords';
+import { findBestCustomerNameMatch, normalizeCrossScriptName } from './scriptMatch';
 
 export interface ParseOptions {
   referenceDate?: string; // YYYY-MM-DD, defaults to today
@@ -135,6 +136,8 @@ function tokenize(text: string): Token[] {
     .replace(/₹\s*/g, '₹ ')
     // Separate Rs./Rs when stuck to numbers like Rs.200 or Rs200 -> Rs 200
     .replace(/\b(rs\.?|inr)\s*(?=\d)/gi, '$1 ')
+    // Separate trailing currency suffix stuck to numbers like 250rs or 250Rs. -> 250 rs
+    .replace(/\b(\d+(?:\.\d+)?)(rs\.?|inr)\b/gi, '$1 $2')
     // Separate /- suffix like 500/- -> 500 /-
     .replace(/(\d)\s*\/-/g, '$1 /-' )
     // Separate attached units like 2kg, 500gm, 2L, 500ml -> 2 kg, 500 gm
@@ -330,7 +333,11 @@ function extractDate(
   return { date: referenceDate, consumedTokenIndices: consumed };
 }
 
-function detectQuery(rawText: string, tokens: Token[]): ParseResult | null {
+function detectQuery(
+  rawText: string,
+  tokens: Token[],
+  knownCustomers: string[] = []
+): ParseResult | null {
   const lower = normalizeDevanagariDigits(rawText).toLowerCase().trim();
 
   // Today summary
@@ -401,10 +408,15 @@ function detectQuery(rawText: string, tokens: Token[]): ParseResult | null {
         nameParts.push(t.clean);
       }
       if (nameParts.length > 0) {
+        const rawCustomer = titleCaseCustomer(nameParts.join(' '));
+        const resolvedCustomer =
+          knownCustomers.length > 0
+            ? findBestCustomerNameMatch(rawCustomer, knownCustomers) ?? rawCustomer
+            : rawCustomer;
         return {
           kind: 'query',
           queryType: 'customer_balance',
-          queryCustomer: titleCaseCustomer(nameParts.join(' ')),
+          queryCustomer: resolvedCustomer,
           rawText,
           parserUsed: 'rule',
         };
@@ -637,13 +649,14 @@ function classifyDirection(
 function matchKnownCustomer(
   tokens: Token[],
   knownCustomers: string[]
-): { name: string; consumedIndices: Set<number> } | null {
+): { name: string; consumedIndices: Set<number>; crossScript?: boolean } | null {
   if (knownCustomers.length === 0) return null;
 
   // Prefer longest known customer name first
   const sorted = [...knownCustomers].sort((a, b) => b.length - a.length);
   const tokenLowers = tokens.map((t) => t.lower);
 
+  // Pass 1: exact same-script token match
   for (const known of sorted) {
     const knownParts = known.toLowerCase().trim().split(/\s+/);
     if (knownParts.length === 0) continue;
@@ -664,6 +677,28 @@ function matchKnownCustomer(
     }
   }
 
+  // Pass 2: cross-script normalized token sequence match (e.g. "रमेश शर्मा" -> "Ramesh Sharma")
+  const tokenCrossNorms = tokens.map((t) => normalizeCrossScriptName(t.clean));
+  for (const known of sorted) {
+    const knownParts = normalizeCrossScriptName(known).split(/\s+/).filter(Boolean);
+    if (knownParts.length === 0) continue;
+
+    for (let i = 0; i <= tokenCrossNorms.length - knownParts.length; i++) {
+      let match = true;
+      for (let k = 0; k < knownParts.length; k++) {
+        if (!tokenCrossNorms[i + k] || tokenCrossNorms[i + k] !== knownParts[k]) {
+          match = false;
+          break;
+        }
+      }
+      if (match) {
+        const consumed = new Set<number>();
+        for (let k = 0; k < knownParts.length; k++) consumed.add(i + k);
+        return { name: known, consumedIndices: consumed, crossScript: true };
+      }
+    }
+  }
+
   return null;
 }
 
@@ -677,12 +712,31 @@ function isLikelyNameToken(tok: Token, blockedIndices: Set<number>): boolean {
   return /[a-zA-Z\u0900-\u097F]/.test(tok.clean);
 }
 
+function resolveAgainstKnown(
+  extractedName: string,
+  knownCustomers: string[],
+  defaultSignal: string
+): { name: string; signal: string } {
+  if (knownCustomers.length > 0) {
+    const matched = findBestCustomerNameMatch(extractedName, knownCustomers);
+    if (matched) {
+      return {
+        name: matched,
+        signal: matched.toLowerCase() === extractedName.toLowerCase()
+          ? 'customer:known'
+          : 'customer:cross-script',
+      };
+    }
+  }
+  return { name: extractedName, signal: defaultSignal };
+}
+
 function extractCustomerName(
   tokens: Token[],
   blockedIndices: Set<number>,
   knownCustomers: string[]
 ): { name: string | null; consumedIndices: Set<number>; signal?: string } {
-  // 1. Check known customers exact phrase match first
+  // 1. Check known customers exact/cross-script phrase match first
   const knownMatch = matchKnownCustomer(tokens, knownCustomers);
   if (knownMatch) {
     let valid = true;
@@ -693,7 +747,7 @@ function extractCustomerName(
       return {
         name: knownMatch.name,
         consumedIndices: knownMatch.consumedIndices,
-        signal: 'customer:known',
+        signal: knownMatch.crossScript ? 'customer:cross-script' : 'customer:known',
       };
     }
   }
@@ -716,10 +770,16 @@ function extractCustomerName(
       if (collected.some((c) => !NAME_HONORIFICS.has(c.lower))) {
         const consumed = new Set(collected.map((c) => c.index));
         consumed.add(i); // consume the postposition too
+        const rawName = titleCaseCustomer(collected.map((c) => c.clean).join(' '));
+        const resolved = resolveAgainstKnown(
+          rawName,
+          knownCustomers,
+          `customer:before-${tokens[i].lower}`
+        );
         return {
-          name: titleCaseCustomer(collected.map((c) => c.clean).join(' ')),
+          name: resolved.name,
           consumedIndices: consumed,
-          signal: `customer:before-${tokens[i].lower}`,
+          signal: resolved.signal,
         };
       }
     }
@@ -743,10 +803,12 @@ function extractCustomerName(
       if (collected.some((c) => !NAME_HONORIFICS.has(c.lower))) {
         const consumed = new Set(collected.map((c) => c.index));
         consumed.add(i);
+        const rawName = titleCaseCustomer(collected.map((c) => c.clean).join(' '));
+        const resolved = resolveAgainstKnown(rawName, knownCustomers, `customer:after-${prep}`);
         return {
-          name: titleCaseCustomer(collected.map((c) => c.clean).join(' ')),
+          name: resolved.name,
           consumedIndices: consumed,
-          signal: `customer:after-${prep}`,
+          signal: resolved.signal,
         };
       }
     }
@@ -773,10 +835,12 @@ function extractCustomerName(
   }
 
   if (collected.length > 0) {
+    const rawName = titleCaseCustomer(collected.map((c) => c.clean).join(' '));
+    const resolved = resolveAgainstKnown(rawName, knownCustomers, 'customer:fallback');
     return {
-      name: titleCaseCustomer(collected.map((c) => c.clean).join(' ')),
+      name: resolved.name,
       consumedIndices: new Set(collected.map((c) => c.index)),
-      signal: 'customer:fallback',
+      signal: resolved.signal,
     };
   }
 
@@ -874,7 +938,7 @@ export function parseUdhaarLine(rawInput: string, options: ParseOptions = {}): P
   }
 
   // 1. Check query intents first ("aaj ka hisaab", "Ramesh ka baaki", etc.)
-  const queryMatch = detectQuery(rawText, tokens);
+  const queryMatch = detectQuery(rawText, tokens, knownCustomers);
   if (queryMatch) return queryMatch;
 
   // 2. Extract date

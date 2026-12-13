@@ -4,6 +4,7 @@ import {
   ArrowUpRight,
   Clock,
   Database,
+  FlaskConical,
   MessageCircle,
   TrendingDown,
   TrendingUp,
@@ -28,6 +29,7 @@ interface DashboardViewProps {
   onFilterAging: (bucket: '0-7' | '8-30' | '30+') => void;
   onLoadDemo: () => void;
   onViewAllEntries: () => void;
+  onOpenParserLab?: () => void;
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
@@ -39,6 +41,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onFilterAging,
   onLoadDemo,
   onViewAllEntries,
+  onOpenParserLab,
 }) => {
   if (metrics.entryCount === 0) {
     return (
@@ -62,10 +65,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <p style={{ margin: '0 auto 18px', maxWidth: 460, color: 'var(--text-secondary)', fontSize: 14 }}>
           {t(language, 'noDataDesc')}
         </p>
-        <button type="button" className="btn btn-primary" onClick={onLoadDemo}>
-          <Database size={17} />
-          {t(language, 'loadDemo')}
-        </button>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'center' }}>
+          <button type="button" className="btn btn-primary" onClick={onLoadDemo}>
+            <Database size={17} />
+            {t(language, 'loadDemo')}
+          </button>
+          {onOpenParserLab && (
+            <button type="button" className="btn btn-lab" onClick={onOpenParserLab}>
+              <FlaskConical size={16} />
+              Open Parser Lab
+            </button>
+          )}
+        </div>
       </div>
     );
   }
@@ -116,7 +127,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <span>{t(language, 'todayActivity')}</span>
             <Clock size={16} color="var(--text-muted)" />
           </div>
-          <div style={{ display: 'flex', gap: 14, alignItems: 'baseline', marginTop: 2 }}>
+          <div className="kpi-today-split">
             <div>
               <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 700 }}>UDHAAR</div>
               <div className="tabular" style={{ fontSize: 18, fontWeight: 800, color: 'var(--credit)' }}>
@@ -240,7 +251,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   </div>
                 </div>
 
-                <div style={{ textAlign: 'right', display: 'flex', alignItems: 'center', gap: 10 }}>
+                <div className="debtor-actions">
                   <div className="tabular" style={{ fontSize: 16, fontWeight: 800, color: 'var(--credit)' }}>
                     {formatInr(d.balance)}
                   </div>
@@ -330,6 +341,25 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Parser Lab Hook Card */}
+      {onOpenParserLab && (
+        <div className="card lab-hook-card" style={{ marginTop: 18 }}>
+          <div style={{ minWidth: 0 }}>
+            <div className="card-title" style={{ marginBottom: 4 }}>
+              <FlaskConical size={17} color="var(--brand)" />
+              <span>Parser Lab · Offline Rules vs ✨ Adaption AI</span>
+            </div>
+            <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
+              Test Hinglish typos, Devanagari, Marathi, Tamil, Kannada & spoken fractions side-by-side and inspect live latency.
+            </div>
+          </div>
+          <button type="button" className="btn btn-primary btn-sm" onClick={onOpenParserLab}>
+            <FlaskConical size={15} />
+            <span>Open Parser Lab</span>
+          </button>
+        </div>
+      )}
     </div>
   );
 };
