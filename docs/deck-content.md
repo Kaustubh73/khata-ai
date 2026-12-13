@@ -1,6 +1,6 @@
 # KhataAI — Presentation Deck Content (Rack It Up 2026)
 
-> Slide-by-slide copy (titles, concise bullets, and speaker notes) ready to paste directly into the official Rack It Up 2026 slide template. Replace `{{LIVE_URL}}` and `{{REPO_URL}}` before final submission.
+> Slide-by-slide copy (titles, concise bullets, and speaker notes) ready to paste directly into the official Rack It Up 2026 slide template. Replace `https://kaustubh73.github.io/khata-ai/` and `https://github.com/Kaustubh73/khata-ai` before final submission.
 
 ---
 
@@ -8,7 +8,7 @@
 - **Title:** KhataAI
 - **Subtitle:** Offline-First Hinglish & Hindi Digital Udhaar Ledger for India’s Kirana Stores
 - **Metadata:** Rack It Up 2026 · Theme: Local Business & Commerce (AI for Everyday India) · Solo Entry: Kaustubh Gupta
-- **Links:** Live Demo: `{{LIVE_URL}}` · Repo: `{{REPO_URL}}`
+- **Links:** Live Demo: `https://kaustubh73.github.io/khata-ai/` · Repo: `https://github.com/Kaustubh73/khata-ai`
 - **Speaker Notes:** Namaste judges! I’m Kaustubh Gupta, and today I’m presenting KhataAI — an offline-first Hinglish and Hindi digital udhaar ledger designed for India’s 13 million kirana stores. Instead of forcing shopkeepers into slow English forms, KhataAI turns natural counter speech into structured accounts, overdue aging insights, and one-tap WhatsApp reminders.
 
 ---
@@ -105,7 +105,7 @@
 - **Title:** Built Solo for Rack It Up 2026
 - **Bullets:**
   - **Builder:** Kaustubh Gupta — IIT Hyderabad alumnus, NLP & multilingual AI researcher.
-  - **Live Deployed App:** `{{LIVE_URL}}`
-  - **Source Code (MIT License):** `{{REPO_URL}}`
+  - **Live Deployed App:** `https://kaustubh73.github.io/khata-ai/`
+  - **Source Code (MIT License):** `https://github.com/Kaustubh73/khata-ai`
   - **Verification:** `npm test` (62/62 passing) · `npm run build` · `npm run preview`
 - **Speaker Notes:** Thank you for your time! Everything you saw today is live, tested, and 100% reproducible locally or as a static deployment. Click "Load Demo Kirana Data" on the live link and try typing your own Hinglish entry!

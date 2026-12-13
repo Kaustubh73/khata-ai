@@ -1,6 +1,6 @@
 # KhataAI — Unstop Submission Copy (Rack It Up 2026)
 
-> Copy-paste ready text for the Unstop submission form. Replace `{{LIVE_URL}}`, `{{REPO_URL}}`, and `{{VIDEO_URL}}` before submitting.
+> Copy-paste ready text for the Unstop submission form. Replace `https://kaustubh73.github.io/khata-ai/`, `https://github.com/Kaustubh73/khata-ai`, and `https://github.com/Kaustubh73/khata-ai/blob/main/docs/demo.mp4` before submitting.
 
 ---
 
@@ -17,9 +17,9 @@ Offline-first Hinglish & Hindi digital udhaar (credit) ledger for Indian kirana 
 **Kaustubh Gupta** (Solo entry — IIT Hyderabad alumnus, NLP/AI researcher)
 
 ## Links
-- **Live Deployed Demo:** `{{LIVE_URL}}`
-- **GitHub Repository:** `{{REPO_URL}}`
-- **Demo Video (< 3 min):** `{{VIDEO_URL}}`
+- **Live Deployed Demo:** `https://kaustubh73.github.io/khata-ai/`
+- **GitHub Repository:** `https://github.com/Kaustubh73/khata-ai`
+- **Demo Video (< 3 min):** `https://github.com/Kaustubh73/khata-ai/blob/main/docs/demo.mp4`
 
 ---
 

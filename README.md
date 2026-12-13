@@ -7,7 +7,7 @@
 [![Tests](https://img.shields.io/badge/Vitest-62%20passing-brightgreen.svg)](#testing)
 [![Offline First](https://img.shields.io/badge/Mode-100%25%20Offline%20Client--Side-teal.svg)](#privacy--offline-first-guarantee)
 
-**Live Demo:** `{{LIVE_URL}}` · **Repository:** `{{REPO_URL}}` · **Demo Video:** [`docs/demo.mp4`](docs/demo.mp4)
+**Live Demo:** `https://kaustubh73.github.io/khata-ai/` · **Repository:** `https://github.com/Kaustubh73/khata-ai` · **Demo Video:** [`docs/demo.mp4`](docs/demo.mp4)
 
 ---
 
