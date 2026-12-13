@@ -90,9 +90,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </span>
         </div>
         <p style={{ margin: '0 0 14px', fontSize: 13.5, color: 'var(--text-secondary)' }}>
-          Your Shop Name and UPI ID automatically populate WhatsApp payment reminders and generate a
-          scannable <strong>UPI QR code</strong> right inside every customer’s Reminder dialog (100%
-          client-side, zero network calls).
+          Your shop name and UPI ID appear in WhatsApp payment reminders and generate a scannable{' '}
+          <strong>UPI QR code</strong> inside each customer&apos;s reminder screen. Everything is
+          generated locally in the browser.
         </p>
         <div className="form-grid">
           <div className="form-field">
@@ -135,10 +135,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
 
         <p style={{ margin: '0 0 14px', fontSize: 13.5, color: 'var(--text-secondary)' }}>
-          KhataAI always parses locally first in &lt;1 ms. When Hybrid Mode is ON and a sentence is
-          ambiguous, misspelled, or regional (Marathi, Tamil, Kannada, slang), KhataAI escalates to
-          the <strong>Adaption AI</strong> proxy running <code>{ADAPTION_MODEL}</code> and falls
-          back cleanly if offline.
+          KhataAI parses every note locally first in under 1 ms. When Hybrid Mode is on and a note
+          looks unclear, has a typo, lists multiple items, or uses regional phrasing, it sends the
+          note to the <strong>Adaption AI</strong> proxy running <code>{ADAPTION_MODEL}</code> and
+          falls back to the local draft if you are offline.
         </p>
 
         <div className="adaption-settings-meta">
@@ -163,7 +163,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <div className="form-grid" style={{ marginTop: 14 }}>
           <div className="form-field full">
             <label className="form-label" htmlFor="adaption-proxy-url">
-              Custom Adaption Proxy URL Override (optional — leave blank to use default)
+              Custom Adaption Proxy URL (optional; leave blank for default)
             </label>
             <div className="proxy-input-row">
               <input
@@ -236,8 +236,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         >
           <ShieldCheck size={16} style={{ flexShrink: 0 }} />
           <span>
-            No API key is required or stored in the browser — credentials stay strictly server-side
-            on the proxy.
+            No API key is stored in the browser. Credentials stay on the proxy server.
           </span>
         </div>
       </div>
@@ -400,7 +399,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
               <div className="form-field full">
                 <label className="form-label" htmlFor="llm-key">
-                  API Key (stored only in your browser’s localStorage — never sent anywhere else)
+                  API Key (saved only in this browser&apos;s localStorage)
                 </label>
                 <input
                   id="llm-key"
@@ -426,7 +425,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               }}
             >
               <ShieldCheck size={16} style={{ flexShrink: 0 }} />
-              <span>Privacy guarantee: No key is hardcoded. Leave disabled for zero external traffic.</span>
+              <span>No key is hardcoded. Leave this off to keep all requests on the default offline/proxy path.</span>
             </div>
           </div>
         )}

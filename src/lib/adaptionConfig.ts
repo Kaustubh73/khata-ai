@@ -7,7 +7,7 @@ export const DEFAULT_ADAPTION_PROXY_URL =
 
 export const ADAPTION_MODEL = 'gemma-4-26b-a4b-it';
 
-export const ADAPTION_TIMEOUT_MS = 6000;
+export const ADAPTION_TIMEOUT_MS = 12000;
 
 export const HYBRID_CONFIDENCE_THRESHOLD = 0.75;
 

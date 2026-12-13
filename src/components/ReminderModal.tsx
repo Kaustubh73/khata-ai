@@ -148,10 +148,10 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
         setPolishedMessage(res.message);
         setPolishLatencyMs(res.latencyMs);
       } else {
-        setPolishNote(res.error || 'Could not reach Adaption AI — using offline template.');
+        setPolishNote(res.error || 'Could not reach Adaption AI; showing the offline template.');
       }
     } catch {
-      setPolishNote('Adaption AI unavailable — using offline template.');
+      setPolishNote('Adaption AI is unavailable; showing the offline template.');
     } finally {
       setPolishLoading(false);
     }
@@ -207,7 +207,7 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
     };
     img.onerror = () => {
       URL.revokeObjectURL(svgUrl);
-      setDownloadNote('PNG export failed — use Download SVG');
+      setDownloadNote('PNG export failed; try Download SVG instead');
     };
     img.src = svgUrl;
   };
@@ -279,7 +279,7 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
 
         {/* Language Selector (8 Indian languages) */}
         <div className="form-field" style={{ marginBottom: 14 }}>
-          <span className="form-label">Language (100% template-based, works offline)</span>
+          <span className="form-label">Language (offline templates)</span>
           <div className="filter-pills">
             {REMINDER_LANGUAGES.map((opt) => (
               <button
@@ -296,7 +296,7 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
 
         {/* Tone Selector (3 tones) */}
         <div className="form-field" style={{ marginBottom: 12 }}>
-          <span className="form-label">Tone Level</span>
+          <span className="form-label">Tone</span>
           <div className="tone-grid">
             {(
               [
@@ -445,15 +445,15 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
                 )}
 
                 <div className="upi-qr-footnote">
-                  Generated 100% locally in browser · Works with GPay, PhonePe, Paytm & BHIM
+                  Generated locally in your browser · Works with GPay, PhonePe, Paytm, and BHIM
                 </div>
               </>
             ) : (
               <div className="upi-qr-empty">
                 <QrCode size={32} color="var(--text-muted)" />
-                <div style={{ fontWeight: 700, fontSize: 13.5 }}>No UPI ID configured</div>
+                <div style={{ fontWeight: 700, fontSize: 13.5 }}>No UPI ID added yet</div>
                 <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                  Add your shop UPI ID in Settings to generate a scannable payment QR for customers.
+                  Add your shop UPI ID in Settings to create a scannable payment QR.
                 </div>
                 <button
                   type="button"

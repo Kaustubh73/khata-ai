@@ -131,13 +131,13 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
           setAdaptionNote(
             response.meta.fallbackReason ||
               (adaptionConfigured
-                ? 'Adaption AI fell back to offline deterministic parse.'
-                : 'Adaption proxy not configured — using instant offline parser (set URL in Settings).')
+                ? 'Adaption AI could not parse this; showing the offline result.'
+                : 'No Adaption proxy URL set; using the offline parser. You can add one in Settings.')
           );
         }
       } catch {
         if (requestSeqRef.current !== reqId) return;
-        setAdaptionNote('Adaption AI unavailable right now — offline draft preserved.');
+        setAdaptionNote('Adaption AI is unreachable right now; keeping the offline draft.');
       } finally {
         if (requestSeqRef.current === reqId) {
           setLlmLoading(false);
@@ -256,8 +256,8 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
             onClick={() => onToggleHybrid(!adaptionPrefs.hybridEnabled)}
             title={
               adaptionConfigured
-                ? `Hybrid mode with Adaption AI (${ADAPTION_MODEL}) for ambiguous/low-confidence entries`
-                : 'Hybrid mode toggle (configure Adaption proxy URL in Settings for live AI fallback)'
+                ? `Use Adaption AI (${ADAPTION_MODEL}) for tricky or low-confidence notes`
+                : 'Hybrid mode toggle (add an Adaption proxy URL in Settings for live AI fallback)'
             }
             data-testid="hybrid-toggle-pill"
           >
@@ -288,7 +288,7 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
 
       {adaptionPrefs.hybridEnabled && !adaptionConfigured && (
         <div className="hybrid-unconfigured-hint">
-          Adaption proxy URL not set — running 100% offline deterministic parser. Configure a proxy URL in Settings to enable live {ADAPTION_MODEL} hybrid fallback.
+          No Adaption proxy URL is set, so notes are parsed offline. Add a proxy URL in Settings to turn on live {ADAPTION_MODEL} fallback.
         </div>
       )}
 
@@ -521,7 +521,7 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center', justifyContent: 'space-between' }}>
               <div>
                 <div style={{ fontWeight: 800, fontSize: 15, marginBottom: 4 }}>
-                  Aaj ka Hisaab (Today’s Summary)
+                  Aaj ka Hisaab (Today&apos;s summary)
                 </div>
                 <div style={{ fontSize: 13.5, color: 'var(--text-secondary)' }}>
                   Udhaar Given Today:{' '}
@@ -589,7 +589,7 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
                 <>
                   <div>
                     <div style={{ fontWeight: 800, fontSize: 15 }}>
-                      {matchedQueryCustomer.customer.name} — Balance:{' '}
+                      {matchedQueryCustomer.customer.name}: Balance{' '}
                       <span
                         className="tabular"
                         style={{
@@ -631,8 +631,8 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
           <div className="parse-preview error">
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
               <div style={{ fontSize: 13, color: 'var(--text-secondary)', minWidth: 0, flex: '1 1 200px' }}>
-                <strong>Needs more detail:</strong> {activeResult.reason}. Try including a customer
-                name and rupee amount (e.g., <em>"Ramesh ne 200 udhaar liya"</em>).
+                <strong>Needs a bit more detail:</strong> {activeResult.reason}. Include a customer
+                name and rupee amount, like <em>"Ramesh ne 200 udhaar liya"</em>.
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                 <button

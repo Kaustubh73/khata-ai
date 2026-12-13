@@ -64,7 +64,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
             className="search-input"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search customer, item, date, or raw Hinglish text..."
+            placeholder="Search customer, item, date, or original note..."
           />
         </div>
 
@@ -147,7 +147,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
                 {entry.item && (
                   <div style={{ fontSize: 13, fontWeight: 600, marginTop: 4 }}>{entry.item}</div>
                 )}
-                {entry.rawText && <div className="entry-raw">“{entry.rawText}”</div>}
+                {entry.rawText && <div className="entry-raw">"{entry.rawText}"</div>}
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>

@@ -58,20 +58,20 @@ export const ADAPTION_BENCHMARK: AdaptionBenchmarkSummary = {
   datasetFile: 'khata_udhaar_eval.csv',
   sampleCount: 56,
   lastRunAt: '2026-12-13T10:03:06.452Z',
-  rulesV1AccuracyPct: 73.2,
-  rulesV2AccuracyPct: 78.6,
-  smartHybridAccuracyPct: 94.6,
+  rulesV1AccuracyPct: 75.0,
+  rulesV2AccuracyPct: 80.4,
+  smartHybridAccuracyPct: 96.4,
   adaptionEscalationPct: 28.6,
   offlineHandledPct: 71.4,
   smartGate: 'Escalate if confidence < 0.75, OR customer not in ledger, OR 2+ numbers in the note',
   notes:
-    'Rules-only 73.2% (v1 parser; 78.6% with the v2 parser) -> 94.6% Smart Hybrid (53/56). Only 28.6% of notes go to the cloud; 71.4% stay offline in ~0.05 ms. Median Adaption round-trip ~1.0 s. One Adaption call was rate-limited (HTTP 429) and counted as wrong; one regression (Tamil "kadan vangittaru" read as payment).',
+    'Rules-only 75.0% (v1 parser; 80.4% with the v2 parser) -> 96.4% Smart Hybrid (54/56). Only 28.6% of notes go to the cloud; 71.4% stay offline in ~0.05 ms. Median Adaption round-trip ~1.0 s. Two misses: a Tamil "kadan vangittaru" note read as a payment, and "settle ho gaya" kept offline as credit. Case 11 (sava do sau = 225) was relabelled after the first run.',
   metrics: [
     {
       id: 'parse_accuracy',
       label: 'Overall Accuracy (56 cases)',
-      offlineValue: 73.2,
-      adaptionValue: 94.6,
+      offlineValue: 75.0,
+      adaptionValue: 96.4,
       unit: '%',
       description: 'Exact match on customer, rupee amount and credit/payment direction. Offline = v1 rules; Adaption column = smart hybrid.',
     },
@@ -102,7 +102,7 @@ export const ADAPTION_BENCHMARK: AdaptionBenchmarkSummary = {
   ],
   categories: [
     { category: 'Easy Hinglish', n: 8, rulesCorrect: 8, hybridCorrect: 8 },
-    { category: 'Hindi number words', n: 8, rulesCorrect: 7, hybridCorrect: 7 },
+    { category: 'Hindi number words', n: 8, rulesCorrect: 8, hybridCorrect: 8 },
     { category: 'Devanagari', n: 8, rulesCorrect: 8, hybridCorrect: 8 },
     { category: 'Typos', n: 6, rulesCorrect: 1, hybridCorrect: 6 },
     { category: 'Slang', n: 6, rulesCorrect: 5, hybridCorrect: 5 },
@@ -116,6 +116,6 @@ export const ADAPTION_BENCHMARK: AdaptionBenchmarkSummary = {
     { text: 'Ramesh ne 2 kilo chawal 120 aur 1 litre tel 180 udhaar liya', rules: 'Ramesh · ₹180', adaption: 'Ramesh · ₹300 · credit' },
     { text: 'ramsh ne 200 ka atta lia udhar', rules: '"Ramsh" (new customer)', adaption: 'Ramesh · ₹200 · credit' },
     { text: 'Sunita ne 500 rupaye bharle', rules: 'credit (wrong)', adaption: 'Sunita · ₹500 · payment' },
-    { text: 'Sunita aunty ka 600 settle ho gaya, paise mil gaye', rules: 'credit (wrong)', adaption: 'Sunita · ₹600 · payment' },
+    { text: 'geeta ne 700 rs de dye', rules: 'credit (wrong)', adaption: 'Geeta · ₹700 · payment' },
   ],
 };

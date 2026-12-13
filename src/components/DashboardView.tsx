@@ -204,7 +204,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               {formatInr(metrics.aging['30+'].amount)}
             </div>
             <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-              {metrics.aging['30+'].count} customers — priority follow-up
+              {metrics.aging['30+'].count} customers, follow up soon
             </div>
           </button>
         </div>
@@ -321,7 +321,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     {entry.item ? `${entry.item} • ` : ''}
                     {formatDisplayDate(entry.date, language)}
                   </div>
-                  {entry.rawText && <div className="entry-raw">“{entry.rawText}”</div>}
+                  {entry.rawText && <div className="entry-raw">"{entry.rawText}"</div>}
                 </div>
 
                 <div
@@ -351,7 +351,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <span>Parser Lab · Offline Rules vs ✨ Adaption AI</span>
             </div>
             <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
-              Test Hinglish typos, Devanagari, Marathi, Tamil, Kannada & spoken fractions side-by-side and inspect live latency.
+              Try Hinglish typos, Devanagari, Marathi, Tamil, Kannada, and spoken fractions side by side, with live timing.
             </div>
           </div>
           <button type="button" className="btn btn-primary btn-sm" onClick={onOpenParserLab}>

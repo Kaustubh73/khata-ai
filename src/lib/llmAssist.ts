@@ -296,7 +296,7 @@ export function parseWithAdaptionProxy(
 }
 
 // ---------------------------------------------------------------------------
-// Smart gate (validated on the 56-case khata_udhaar_eval benchmark: 94.6% hybrid accuracy).
+// Smart gate (validated on the 56-case khata_udhaar_eval benchmark: 96.4% hybrid accuracy).
 // ---------------------------------------------------------------------------
 export type EscalationReason =
   | 'unparsed'

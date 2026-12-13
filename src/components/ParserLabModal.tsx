@@ -96,7 +96,7 @@ interface ParserLabModalProps {
 }
 
 function formatMetricVal(value: number | null, unit: '%' | 'ms', measured: boolean): string {
-  if (!measured || value === null || !Number.isFinite(value)) return '—';
+  if (!measured || value === null || !Number.isFinite(value)) return '-';
   return unit === '%' ? `${value}%` : `${value} ms`;
 }
 
@@ -155,7 +155,7 @@ export const ParserLabModal: React.FC<ParserLabModalProps> = ({
         setAdaptionResult(deterministic);
         setAdaptionMeta({
           usedAdaption: false,
-          fallbackReason: 'Unexpected proxy error — offline fallback active',
+          fallbackReason: 'Proxy error; fell back to the offline parser',
           latencyMs: 0,
         });
       } finally {
@@ -220,7 +220,7 @@ export const ParserLabModal: React.FC<ParserLabModalProps> = ({
               <span className="lab-field-k">
                 <Package size={13} /> Item
               </span>
-              <span className="lab-field-v">{d.item || '—'}</span>
+              <span className="lab-field-v">{d.item || '-'}</span>
             </div>
             <div className="lab-field-item">
               <span className="lab-field-k">
@@ -295,7 +295,7 @@ export const ParserLabModal: React.FC<ParserLabModalProps> = ({
               <span className="lab-model-tag">{ADAPTION_MODEL}</span>
             </h3>
             <div style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 2 }}>
-              Side-by-side live comparison: Offline deterministic rules vs Adaption AI hybrid fallback
+              Compare the offline rule parser and Adaption AI side by side on any shop note
             </div>
           </div>
           <button type="button" className="btn btn-icon" onClick={onClose} aria-label="Close Parser Lab">
@@ -323,7 +323,7 @@ export const ParserLabModal: React.FC<ParserLabModalProps> = ({
         </form>
 
         {/* 8 Tricky Indian Kirana Examples */}
-        <div className="lab-section-heading">8 Tricky Indian Kirana Examples (click to run live)</div>
+        <div className="lab-section-heading">8 tricky kirana notes (click any to test)</div>
         <div className="lab-examples-grid">
           {LAB_EXAMPLES.map((ex) => (
             <button
@@ -355,7 +355,7 @@ export const ParserLabModal: React.FC<ParserLabModalProps> = ({
               <span className="lab-latency-badge tabular">{offlineLatencyMs} ms</span>
             </div>
             <div className="lab-card-sub">
-              100% on-device regex, transliteration & Indian number-word rules · Zero network
+              On-device rules, transliteration, and Indian number words · No network
             </div>
             {renderParsedBody(offlineResult)}
           </div>
@@ -398,7 +398,7 @@ export const ParserLabModal: React.FC<ParserLabModalProps> = ({
                       <strong>
                         {configured
                           ? 'Offline fallback active'
-                          : 'Proxy unconfigured · Offline fallback active'}
+                          : 'No proxy set · Using offline parser'}
                       </strong>
                       {adaptionMeta.fallbackReason && (
                         <div style={{ fontSize: 11.5, marginTop: 2, opacity: 0.9 }}>
@@ -439,7 +439,7 @@ export const ParserLabModal: React.FC<ParserLabModalProps> = ({
                 <span className={`lab-bench-status ${ADAPTION_BENCHMARK.measured ? 'live' : 'pending'}`}>
                   {ADAPTION_BENCHMARK.measured
                     ? 'Measured live'
-                    : ADAPTION_BENCHMARK.statusLabel || 'Pending live run (placeholder)'}
+                    : ADAPTION_BENCHMARK.statusLabel || 'Not measured yet'}
                 </span>
               </div>
               <div className="lab-benchmark-sub">
@@ -447,7 +447,7 @@ export const ParserLabModal: React.FC<ParserLabModalProps> = ({
                 <code>{ADAPTION_BENCHMARK.model}</code>
                 {ADAPTION_BENCHMARK.sampleCount !== null
                   ? ` · ${ADAPTION_BENCHMARK.sampleCount} samples`
-                  : ' · Samples: —'}
+                  : ' · Samples: -'}
                 {effectiveUrl ? ` · Proxy: ${effectiveUrl}` : ''}
               </div>
             </div>

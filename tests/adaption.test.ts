@@ -31,7 +31,7 @@ function mockJsonResponse(body: unknown, status = 200): Response {
 describe('adaptionConfig', () => {
   it('1. exports expected Adaption constants and normalizes proxy URLs', () => {
     expect(ADAPTION_MODEL).toBe('gemma-4-26b-a4b-it');
-    expect(ADAPTION_TIMEOUT_MS).toBe(6000);
+    expect(ADAPTION_TIMEOUT_MS).toBe(12000);
     expect(HYBRID_CONFIDENCE_THRESHOLD).toBe(0.75);
     expect(getEffectiveProxyUrl('  https://proxy.example.com///  ')).toBe(
       'https://proxy.example.com'
@@ -559,14 +559,14 @@ describe('ADAPTION_BENCHMARK', () => {
     expect(ADAPTION_BENCHMARK.model).toBe('gemma-4-26b-a4b-it');
     expect(ADAPTION_BENCHMARK.sampleCount).toBe(56);
     expect(ADAPTION_BENCHMARK.datasetId).toBe('3b533559-16b6-4223-8828-453144fb8caf');
-    expect(ADAPTION_BENCHMARK.smartHybridAccuracyPct).toBe(94.6);
+    expect(ADAPTION_BENCHMARK.smartHybridAccuracyPct).toBe(96.4);
     expect(ADAPTION_BENCHMARK.metrics).toHaveLength(4);
     const n = ADAPTION_BENCHMARK.categories.reduce((a, c) => a + c.n, 0);
     const hyb = ADAPTION_BENCHMARK.categories.reduce((a, c) => a + c.hybridCorrect, 0);
     const rules = ADAPTION_BENCHMARK.categories.reduce((a, c) => a + c.rulesCorrect, 0);
     expect(n).toBe(56);
-    expect(hyb).toBe(53);
-    expect(rules).toBe(41);
+    expect(hyb).toBe(54);
+    expect(rules).toBe(42);
   });
 });
 

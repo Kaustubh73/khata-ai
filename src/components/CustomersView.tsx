@@ -167,7 +167,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
         >
           <option value="balance">Sort: Highest Balance</option>
           <option value="overdue">Sort: Oldest Overdue</option>
-          <option value="name">Sort: Name (A–Z)</option>
+          <option value="name">Sort: Name (A-Z)</option>
         </select>
       </div>
 
@@ -177,8 +177,8 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
             { id: 'all', label: `All (${summaries.length})` },
             { id: 'due', label: 'Due > ₹0' },
             { id: '30+', label: '30+ days' },
-            { id: '8-30', label: '8–30 days' },
-            { id: '0-7', label: '0–7 days' },
+            { id: '8-30', label: '8-30 days' },
+            { id: '0-7', label: '0-7 days' },
             { id: 'settled', label: 'Settled' },
           ] as const
         ).map((pill) => (
@@ -541,7 +541,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
                         <span style={{ fontSize: 13, fontWeight: 600 }}>• {entry.item}</span>
                       )}
                     </div>
-                    {entry.rawText && <div className="entry-raw">“{entry.rawText}”</div>}
+                    {entry.rawText && <div className="entry-raw">"{entry.rawText}"</div>}
                   </div>
 
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
