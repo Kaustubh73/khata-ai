@@ -976,14 +976,15 @@ textarea {
   background: #1c1917;
   color: #faf7f2;
   padding: 10px 16px;
-  border-radius: var(--radius-full);
+  border-radius: 14px;
   box-shadow: var(--shadow-lg);
   display: flex;
   align-items: center;
   gap: 12px;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 600;
-  max-width: calc(100vw - 32px);
+  width: max-content;
+  max-width: calc(100vw - 24px);
 }
 
 [data-theme='dark'] .toast-bar {

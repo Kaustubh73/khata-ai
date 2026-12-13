@@ -167,7 +167,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               {formatInr(metrics.aging['0-7'].amount)}
             </div>
             <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-              {metrics.aging['0-7'].count} customers
+              {metrics.aging['0-7'].count} {metrics.aging['0-7'].count === 1 ? 'customer' : 'customers'}
             </div>
           </button>
 
